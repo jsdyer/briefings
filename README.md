@@ -50,3 +50,20 @@ Public GitHub repositories can have scheduled workflows disabled after 60 days o
 
 This is an interim mitigation, not a scheduling guarantee: GitHub does not document active-workflow renewal as a permanent exemption, and scheduled runs can be delayed or dropped. A scheduler on our own Linux server is the planned independent trigger. The guard does not collect data, create dummy commits, or change source/check timestamps; successful collection and published data freshness still need monitoring.
 <!-- /schedule-reliability -->
+
+### Review a page of notes
+
+Use the arrows in a result’s details to read the previous or next title on the
+current page. Choose Save note there or in the results list. Open Saved notes
+and choose a reference to inspect it again after a different search.
+Edited single-note requests stay in this tab until navigation or reload.
+Only the public records you save go into browser storage. Batch requests still
+use the original register entries. If your selection changes, the open batch
+draft stays intact until you choose Create request draft again.
+
+Use the buttons below Filters and sort order to remove individual filters
+without clearing your search. The links in a note still open the official
+register and ATIP Explorer.
+
+After building, run `python3 tests/browser_smoke.py` with Playwright and Chromium
+installed to exercise filtering and draft navigation at phone and desktop widths.

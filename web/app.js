@@ -27,15 +27,42 @@ let requestID = 0;
 let requestRecord = startParams.get("ref") ? [startParams.get("org") ?? "", startParams.get("ref")] : null;
 let debounce;
 let saved = [];
+const tabDrafts = new Map();
+let activeNote;
+const resultSaves = new Map();
+
+function isSaved(row) {
+  return saved.some(item => savedKey(item) === savedKey(row));
+}
+
+function syncSave(button, row) {
+  const included = isSaved(row);
+  button.textContent = included ? "Remove saved" : "Save note";
+  button.setAttribute("aria-label", button.textContent + " " + (row[REF] || title(row)));
+  button.setAttribute("aria-pressed", String(included));
+}
+
+function flagBatch() {
+  if (!$("batch-area").hidden) {
+    $("batch-status").textContent = "Your selection changed. The existing draft is unchanged. Create a new one to use the current list.";
+  }
+}
+
 try { saved = readSaved(localStorage.getItem("briefings.saved.v1")); } catch { /* Browser storage may be unavailable. */ }
 
 function renderSaved() {
   $("saved-count").textContent = wholeNumber.format(saved.length);
+  $("jump-saved").textContent = "Saved notes (" + wholeNumber.format(saved.length) + ")";
   const list = $("saved-list");
   list.replaceChildren();
   for (const row of saved) {
     const item = el("li");
-    item.append(document.createTextNode(`${row[REF] || "Reference unavailable"} · ${title(row)} · ${institution(row)}`));
+    const view = el("button", (row[REF] || "Reference unavailable") + " · " + title(row), "saved-view");
+    view.type = "button";
+    view.addEventListener("click", () => openNote(row));
+    const blurb = el("div");
+    blurb.append(view, el("p", institution(row), "meta"));
+    item.append(blurb);
     const remove = el("button", "Remove");
     remove.type = "button";
     remove.setAttribute("aria-label", `Remove ${row[REF] || title(row)} from saved notes`);
@@ -66,7 +93,9 @@ function toggleSaved(row) {
     $("saved-status").textContent = "Browser storage is unavailable. This list will last only until the page is reloaded.";
   }
   renderSaved();
-  if (lastResult) render(lastResult);
+  for (const [button, record] of resultSaves) syncSave(button, record);
+  if (activeNote) syncSave($("save-detail"), activeNote);
+  flagBatch();
 }
 
 
@@ -151,6 +180,28 @@ function updateSuggestions() {
   }
 }
 
+function updateFilters() {
+  const strip = $("applied");
+  strip.replaceChildren();
+  for (const [field, label] of Object.entries({
+    institution: "Institution", from: "From", to: "Through", action: "Action", sort: "Order"
+  })) {
+    const input = $(field);
+    if (!input.value || (field === "sort" && input.value === "relevance")) continue;
+    const value = input.selectedOptions?.[0]?.textContent || input.value;
+    const chip = el("button", label + " · " + value + " ×");
+    chip.type = "button";
+    chip.setAttribute("aria-label", "Clear " + label + " " + value);
+    chip.addEventListener("click", () => {
+      input.value = field === "sort" ? "relevance" : "";
+      scheduleSearch(0);
+      $("search-options").querySelector("summary").focus({preventScroll:true});
+    });
+    strip.append(chip);
+  }
+  strip.hidden = !strip.childElementCount;
+}
+
 function reset() {
   searchForm.reset();
   requestRecord = null;
@@ -170,6 +221,7 @@ function scheduleSearch(delay = 75) {
 function pageSearch(page, updateURL = false) {
   if (loadFailed || !worker) return;
   const filters = selectedFilters();
+  updateFilters();
   $("source-search").href = officialSearch(filters.query, filters.institution);
   if (filters.from && filters.to && filters.from > filters.to) {
     displayEmpty("Check the date range", "The first date must come before or match the last date.");
@@ -182,6 +234,7 @@ function pageSearch(page, updateURL = false) {
 }
 
 function displayEmpty(heading, message) {
+  resultSaves.clear();
   results.replaceChildren();
   $("pager").hidden = true;
   empty.replaceChildren(el("h3", heading), el("p", message));
@@ -206,7 +259,7 @@ function highlightTitle(text) {
   return fragment;
 }
 
-function resultCard(row) {
+function resultCard(row, index, pageRows) {
   const item = el("li", null, "result");
   const copy = el("div");
   const heading = el("h3");
@@ -217,10 +270,11 @@ function resultCard(row) {
   const open = el("button", "View note details");
   open.type = "button";
   open.setAttribute("aria-label", `View note details for ${row[REF] || title(row)}`);
-  open.addEventListener("click", () => openNote(row));
-  const save = el("button", saved.some(item => savedKey(item) === savedKey(row)) ? "Remove saved" : "Save note");
+  open.addEventListener("click", () => openNote(row, pageRows, index));
+  const save = el("button");
   save.type = "button";
-  save.setAttribute("aria-label", `${save.textContent} ${row[REF] || title(row)}`);
+  syncSave(save, row);
+  resultSaves.set(save, row);
   save.addEventListener("click", () => toggleSaved(row));
   const actions = el("div", null, "result-actions");
   actions.append(open, save);
@@ -246,6 +300,7 @@ function render(result) {
     empty.append(clear);
     return;
   }
+  resultSaves.clear();
   results.replaceChildren(...result.rows.map(resultCard));
   $("pager").hidden = result.pages <= 1;
   $("previous").disabled = currentPage <= 1;
@@ -271,7 +326,20 @@ function prepareMetadata(data) {
   pageSearch(1);
 }
 
-function openNote(row) {
+function openNote(row, pageRows = [], index = -1) {
+  activeNote = row;
+  syncSave($("save-detail"), row);
+  $("turn").hidden = pageRows.length < 2;
+  $("position").textContent = (index + 1) + " / " + pageRows.length;
+  for (const [id, delta] of [["back-note", -1], ["forward-note", 1]]) {
+    const button = $(id);
+    const target = index + delta;
+    button.disabled = !pageRows[target];
+    button.onclick = () => {
+      openNote(pageRows[target], pageRows, target);
+      (button.disabled ? $("save-detail") : button).focus({preventScroll:true});
+    };
+  }
   $("detail-ref").textContent = row[REF] || "Reference unavailable";
   $("detail-title").textContent = title(row);
   const details = el("dl", null, "detail-metadata");
@@ -310,14 +378,32 @@ function openNote(row) {
     (row[SECTOR_EN] || row[SECTOR_FR]) && `Originating sector: ${row[SECTOR_EN] || row[SECTOR_FR]}`,
     `Official listing: ${officialRecord(row)}`,
   ].filter(Boolean);
-  $("draft-text").value = [
+  $("draft-text").value = tabDrafts.get(savedKey(row)) ?? [
     "Under the Access to Information Act, I request an electronic copy of the briefing note identified below, including any annexes and attachments that accompanied it.",
     identifiers.join("\n"),
     "If any material is withheld, please release the severable portions.",
   ].join("\n\n");
   $("copy-status").textContent = "";
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
 }
+
+$("draft-text").addEventListener("input", () => {
+  if (activeNote) tabDrafts.set(savedKey(activeNote), $("draft-text").value);
+  $("copy-status").textContent = "";
+});
+$("save-detail").addEventListener("click", () => toggleSaved(activeNote));
+dialog.addEventListener("close", () => { activeNote = undefined; });
+$("draft-org").addEventListener("change", flagBatch);
+$("jump-results").addEventListener("click", () => {
+  $("results-title").focus({preventScroll:true});
+  $("results-title").scrollIntoView({block:"start"});
+});
+$("jump-saved").addEventListener("click", () => {
+  $("workspace").open = true;
+  $("workspace").querySelector("summary").focus({preventScroll:true});
+  $("workspace").scrollIntoView({block:"start"});
+});
 
 async function copy(value, statusElement, success, input) {
   try {

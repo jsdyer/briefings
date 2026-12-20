@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17201c">
+  <meta name="theme-color" content="#392536">
   <meta name="description" content="Explore Canada's federal briefing note titles, check for prior releases, and draft a focused access-to-information request.">
   <title>Federal Briefing Note Search · CoolCode</title>
   <link rel="stylesheet" href="./styles.css">
@@ -22,19 +22,23 @@
   <main class="wrap" id="main">
     <section class="intro" aria-labelledby="page-title">
       <div>
-        <p class="eyebrow"><span></span> The Briefing Room</p>
-        <h1 id="page-title">Search federal briefing notes</h1>
-        <p class="intro-copy">Find out what Canadian ministers and deputy heads were briefed on. Pick a topic or enter a reference number, then open a result to check for a release or draft a request.</p>
+        <p class="eyebrow">The Briefing Room</p>
+        <h1 id="page-title">Search federal <em>briefing notes</em></h1>
+        <p class="intro-copy">Search published titles sent to ministers and deputy heads. Open a listing to check for earlier releases or draft an access request.</p>
       </div>
     </section>
     <section class="desk" aria-labelledby="search-title">
       <form id="search-form" role="search">
         <label for="query" id="search-title">Topic or reference number</label>
         <div class="query-line">
-          <input id="query" name="q" type="search" placeholder="Try real-time rail or 2023FIN020068" maxlength="240" autocomplete="off" aria-describedby="search-help">
+          <input id="query" name="q" type="search" placeholder="e.g. 2023FIN020068" maxlength="240" autocomplete="off" aria-describedby="search-help">
           <button type="button" id="clear">Clear</button>
         </div>
-        <p class="hint" id="search-help">Search in English or French. Use quotes for an exact phrase.</p>
+        <p class="hint" id="search-help">Search in English or French. Use quotes for a phrase or a minus sign to exclude a word.</p>
+        <div class="desk-links">
+          <button id="jump-results" type="button">See results ↓</button>
+          <button id="jump-saved" type="button">Saved notes</button>
+        </div>
         <div class="suggestions" aria-label="Suggested searches">
           <span class="suggest-title">Try a topic</span>
           <button type="button" data-query='"real-time rail"'>Real-Time Rail</button>
@@ -71,8 +75,10 @@
             </label>
           </div>
         </details>
+        <div id="applied" aria-label="Applied filters" role="group" hidden></div>
       </form>
     </section>
+    <div class="drawers">
     <details class="workspace snapshot">
       <summary>Register coverage and updates</summary>
       <strong class="snapshot-count" id="record-count">—</strong>
@@ -96,6 +102,7 @@
         <span id="batch-status" role="status"></span>
       </div>
     </details>
+    </div>
     <section class="records" aria-labelledby="results-title">
       <div class="results-heading">
         <div>
@@ -115,17 +122,25 @@
   </main>
   <dialog id="record" aria-labelledby="detail-title">
     <article class="detail">
+      <div class="reader-bar">
+        <div id="turn" role="group" aria-label="Notes on this results page">
+          <button type="button" id="back-note" aria-label="Previous note">←</button>
+          <span id="position" role="status"></span>
+          <button type="button" id="forward-note" aria-label="Next note">→</button>
+        </div>
+        <button type="button" id="save-detail">Save note</button>
+        <form method="dialog"><button type="submit" aria-label="Close briefing details" autofocus>Close</button></form>
+      </div>
       <header class="detail-header">
         <div>
           <div id="detail-ref" class="ref"></div>
           <h2 id="detail-title"></h2>
         </div>
-        <form method="dialog"><button type="submit" aria-label="Close briefing details" autofocus>Close</button></form>
       </header>
       <div id="detail-metadata"></div>
       <section class="draft" aria-labelledby="draft-title">
         <h3 id="draft-title">Draft an access request</h3>
-        <p class="hint">Ask the issuing institution for the note. Check for completed requests before filing.</p>
+        <p class="hint">Ask the issuing institution for the note. Check for completed requests before filing. Edits to this draft stay in the tab until you reload or leave.</p>
         <label for="draft-text">Edit the request text</label>
         <textarea id="draft-text" rows="6"></textarea>
         <div class="detail-actions">
